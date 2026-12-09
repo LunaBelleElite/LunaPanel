@@ -1,5 +1,11 @@
 # Changelog
 
+## ver-1.5.0.0 - 2026-12-08
+
+- The RHINO page now switches on by itself when you get into the Rhino, the same way the SRV and Nomad pages do. It also carries the same buttons as the SRV page, plus Rhino Disembark.
+- Already paired your phone or tablet? Turn it on from the RHINO page's settings by ticking "SRV type: Rhino" - the new default layout only reaches new pairings and resets. The page keeps its old single button unless you reset it to default or add the buttons yourself.
+- Fixed: the page settings list called the Nomad "Scorpion." It now says Nomad.
+
 ## ver-1.4.7.0 - 2026-11-19
 
 - Security: LunaPanel now only answers web requests that name it by its IP address, `localhost`, or the computer's own name. A web page you happen to visit can no longer trick your browser into talking to LunaPanel on your PC under some other name. If you reach LunaPanel through a custom DNS name or an alias, you'll now see a short refusal message - use the IP address from the tray's link, or the computer's name, instead.

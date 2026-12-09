@@ -299,6 +299,7 @@ public class StarterLayoutTests
     [Theory]
     [InlineData("SRV", "InSrv", "Vessel:testbuggy")]
     [InlineData("NOMAD", "InSrv", "Vessel:lander01")]
+    [InlineData("RHINO", "InSrv", "Vessel:mev_rhino")]
     [InlineData("FIGHTER", "InFighter")]
     [InlineData("ON FOOT", "OnFoot")]
     public void Load_EachContextPage_DeclaresItsOwnShowWhen(string pageName, params string[] expected)
@@ -325,46 +326,94 @@ public class StarterLayoutTests
     }
 
     [Fact]
-    public void Load_TheRhinoPage_CarriesOnlyRhinoDisembark()
+    public void Load_TheRhinoPage_IsTheSrvPage_WithRhinoDisembarkInPlaceOfSrvDisembark()
     {
+        // [2026-12-08, superseded: this was
+        // Load_TheRhinoPage_CarriesOnlyRhinoDisembark, asserting a t6 page
+        // with exactly one slot (index 0, rhino-disembark). The commander
+        // ruled the Rhino drives on the existing SRV controls (their binds
+        // file has no Rhino-specific action), so RHINO is now the SRV page's
+        // t18 copy: slots 0-15 the same sixteen actions in the same order,
+        // 16 srv-board-ship, 17 rhino-disembark instead of srv-disembark.
+        // See ref/docs/vessel-context.md's 2026-12-08 section.]
+        //
         // [2026-09-16, superseded: this was
         // Load_TheRhinoPage_ExistsAndIsCompletelyEmpty, asserting
         // Assert.Empty(rhino.Slots) - true at the time ("Rhino = blank page"
         // was the commander's original instruction, because the page had no
         // way to disembark at all). The commander then asked for exit-to-foot
-        // parity with SRV/NOMAD despite RHINO's context-free status (see
-        // Load_TheRhinoPage_IsContextFree_... below, unaffected - only the
-        // slot list changed, not showWhen). rhino-disembark uses the same
+        // parity with SRV/NOMAD despite RHINO's context-free status at the
+        // time (only the slot list changed then, not showWhen; RHINO's
+        // showWhen is pinned by Load_TheRhinoPage_DeclaresInSrvAndTheRhinosVesselToken below). rhino-disembark uses the same
         // proven FocusRadarPanel_Buggy/UI_Right/UI_Select sequence as
         // nomad-disembark and srv-disembark.]
         var layout = StarterLayout.Load();
         var rhino = PageNamed(layout, "RHINO");
+        var srv = PageNamed(layout, "SRV");
 
-        var slot = Assert.Single(rhino.Slots);
-        Assert.Equal(0, slot.Index);
-        Assert.Equal("rhino-disembark", slot.Macro);
-        Assert.Null(slot.Action);
+        Assert.Equal("t18", rhino.TemplateId);
+        Assert.Equal(18, rhino.Slots.Count);
         Assert.Empty(rhino.Parked);
+
+        // Slots 0-15: action for action the SRV page's, same index, no macro.
+        // Literal list as well as the comparison, so the two pages cannot
+        // drift together and still pass.
+        var rhinoActions = rhino.Slots.Where(s => s.Index <= 15).OrderBy(s => s.Index)
+            .Select(s => (s.Index, s.Action, s.Macro)).ToArray();
+        var srvActions = srv.Slots.Where(s => s.Index <= 15).OrderBy(s => s.Index)
+            .Select(s => (s.Index, s.Action, s.Macro)).ToArray();
+        Assert.Equal(srvActions, rhinoActions);
+        Assert.Equal(
+            new[]
+            {
+                "AutoBreakBuggyButton",
+                "ToggleDriveAssist",
+                "ToggleBuggyTurretButton",
+                "HeadlightsBuggyButton",
+                "NightVisionToggle",
+                "BuggyCycleFireGroupNext",
+                "ToggleCargoScoop_Buggy",
+                "RecallDismissShip",
+                "FocusLeftPanel_Buggy",
+                "FocusRightPanel_Buggy",
+                "GalaxyMapOpen_Buggy",
+                "SystemMapOpen_Buggy",
+                "UIFocus_Buggy",
+                "PlayerHUDModeToggle_Buggy",
+                "OpenCodexGoToDiscovery_Buggy",
+                "PhotoCameraToggle_Buggy",
+            },
+            rhinoActions.Select(s => s.Action).ToArray());
+        Assert.Equal(Enumerable.Range(0, 16), rhinoActions.Select(s => s.Index));
+        Assert.All(rhinoActions, s => Assert.Null(s.Macro));
+
+        var slot16 = rhino.Slots.Single(s => s.Index == 16);
+        Assert.Null(slot16.Action);
+        Assert.Equal("srv-board-ship", slot16.Macro);
+
+        var slot17 = rhino.Slots.Single(s => s.Index == 17);
+        Assert.Null(slot17.Action);
+        Assert.Equal("rhino-disembark", slot17.Macro);
     }
 
     [Fact]
-    public void Load_TheRhinoPage_IsContextFree_BecauseNoJournalHasEverNamedARhino()
+    public void Load_TheRhinoPage_DeclaresInSrvAndTheRhinosVesselToken()
     {
-        // NOT an oversight, and not the same statement as the other four
-        // pages. Every SRV type this project has ever seen is one of
-        // testbuggy (Scarab), lander01 (Nomad) or combat_multicrew_srv_01
-        // (Scorpion) - measured over 226 of the commander's journals on
-        // 2026-09-09, in which the string "rhino" appears nowhere. There is
-        // therefore no Vessel: token that can be written here without
-        // inventing one, and an invented token produces a page that silently
-        // never appears. Context-free is the honest state of the knowledge:
-        // the page exists, it is reachable by hand from the tab row, and it
-        // is never switched TO. See ref/docs/vessel-context.md's R5 and
-        // tests/notes/open-items.md's O33.
+        // [2026-12-08, superseded: this was
+        // Load_TheRhinoPage_IsContextFree_BecauseNoJournalHasEverNamedARhino,
+        // asserting ShowWhen was null or empty (R5). RHINO now declares
+        // InSrv plus the Rhino's own vessel token, mev_rhino, so it is
+        // switched to when the journal names the Rhino inside an SRV.
+        // Renamed the same day from
+        // Load_TheRhinoPage_DeclaresInSrvAndTheRhinosSourcedVesselToken
+        // (same assertion). Still NOT a bare ["InSrv"] catch-all: the
+        // Scorpion and "an SRV the journal has not named" boarding cases
+        // below keep R5's guard. See ref/docs/vessel-context.md's
+        // 2026-12-08 section.]
         var layout = StarterLayout.Load();
         var rhino = PageNamed(layout, "RHINO");
 
-        Assert.True(rhino.ShowWhen is null || rhino.ShowWhen.Count == 0);
+        Assert.Equal(new[] { "InSrv", "Vessel:mev_rhino" }, rhino.ShowWhen);
     }
 
     [Fact]
@@ -536,7 +585,47 @@ public class StarterLayoutTests
         { "the Scorpion",             1u << InSrvBit,     0u,     "combat_multicrew_srv_01",  null },
         // The multi-part-journal gap (O24): InSrv with no vessel type known.
         { "an SRV the journal has not named", 1u << InSrvBit, 0u, null,                       null },
+        // [2026-12-08] The Rhino, by its vessel token, mev_rhino -
+        // ref/docs/vessel-context.md's 2026-12-08 section. Both spellings:
+        // LaunchVessel/LaunchSRV write lower case, LoadGame writes MEV_Rhino.
+        { "the Rhino",                1u << InSrvBit,     0u,     "mev_rhino",                3 },
+        { "the Rhino, LoadGame's spelling",  1u << InSrvBit, 0u,  "MEV_Rhino",                3 },
+        // The journal still names the Rhino but InSrv is not set: the
+        // Vessel: term is only read inside an SRV, so this is the ship page.
+        { "the Rhino named, but in the main ship", 1u << InMainShipBit, 0u, "mev_rhino",      0 },
+        { "the Rhino named, but no flags at all",  0u,            0u, "mev_rhino",            null },
     };
+
+    /// <summary>
+    /// [2026-12-08] The Rhino by each of the three journal events that say
+    /// which vessel the commander just got into, through the REAL
+    /// <see cref="JournalStateStore"/> (which lower-cases), the real resolver
+    /// and selector, and the real shipped layout. Each event is run with
+    /// and without <c>InSrv</c>: without it the page must not be RHINO.
+    /// </summary>
+    [Theory]
+    [InlineData("LaunchVessel", "VesselType", "mev_rhino", true, 3)]
+    [InlineData("LaunchSRV", "SRVType", "MEV_Rhino", true, 3)]
+    [InlineData("LoadGame", "Ship", "MEV_Rhino", true, 3)]
+    [InlineData("LaunchVessel", "VesselType", "mev_rhino", false, 0)]
+    [InlineData("LaunchSRV", "SRVType", "MEV_Rhino", false, 0)]
+    [InlineData("LoadGame", "Ship", "MEV_Rhino", false, 0)]
+    public void Boarding_TheRhino_ByEachEntryEvent_ThroughTheRealStore_LandsOnRhinoOnlyWhenInSrv(
+        string eventName, string field, string value, bool inSrv, int expectedPageIndex)
+    {
+        var layout = StarterLayout.Load();
+        var log = new CapturingDiagnosticLog();
+        var journal = new JournalStateStore();
+        journal.Record(JournalLine(eventName, (field, value)));
+        var snapshot = Snapshot(inSrv ? 1u << InSrvBit : 1u << InMainShipBit);
+        var context = VesselContextResolver.Resolve(snapshot, journal.CurrentVesselType);
+
+        var index = ContextPageSelector.Select(layout, snapshot, context, log);
+
+        Assert.Equal(expectedPageIndex, index);
+        Assert.Equal("mev_rhino", journal.CurrentVesselType);
+        Assert.DoesNotContain(log.Events, e => e.Level == DiagnosticLevel.Warn);
+    }
 
     [Theory]
     [MemberData(nameof(BoardingCases))]

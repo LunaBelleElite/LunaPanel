@@ -3667,7 +3667,7 @@ async function onPageTemplateRungTap(templateId) {
 // respectively) - so offering these as independent toggles, rather than a
 // free-text field, lets a commander reproduce (or invent) any combination
 // those pages use without ever risking a token this server cannot parse.
-// Selecting both Vessel: tokens at once is left possible rather than
+// Selecting more than one Vessel: token at once is left possible rather than
 // guarded against: it is a contradiction (a vessel is never two types at
 // once) but not a PARSE error, and this picker's job is to keep every
 // token valid, not to reason about every combination's meaning.
@@ -3676,7 +3676,8 @@ const VISIBILITY_TOKENS = [
   { token: 'InFighter', label: 'In a fighter' },
   { token: 'InSrv', label: 'In an SRV' },
   { token: 'Vessel:testbuggy', label: 'SRV type: Scarab' },
-  { token: 'Vessel:lander01', label: 'SRV type: Scorpion' },
+  { token: 'Vessel:lander01', label: 'SRV type: Nomad' },
+  { token: 'Vessel:mev_rhino', label: 'SRV type: Rhino' },
   { token: 'OnFoot', label: 'On foot' },
 ];
 

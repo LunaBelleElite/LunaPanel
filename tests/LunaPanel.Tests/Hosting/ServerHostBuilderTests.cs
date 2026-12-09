@@ -5149,6 +5149,40 @@ public class ServerHostBuilderTests
         Assert.Equal(1, SwitchToPageOf(pushed));
     }
 
+    /// <summary>
+    /// [2026-12-08] The Rhino, end to end through a real running host on the
+    /// default layout: <c>InSrv</c> first (nothing matches yet, nothing
+    /// moves), then a <c>LaunchSRV</c> line naming <c>MEV_Rhino</c> pushes
+    /// a switch to the shipped RHINO page, index 3.
+    /// </summary>
+    [Fact]
+    public async Task PanelLive_LaunchSrvNamingTheRhino_PushesASwitchToTheRhinoPage()
+    {
+        await using var host = await RunningHost.StartAsync();
+        await DeviceWithContextPagesAsync(host);
+        var gameState = host.App.Services.GetRequiredService<GameStateStore>();
+        var journal = host.App.Services.GetRequiredService<JournalStateStore>();
+
+        using var response = await host.Client.GetAsync(ApiPaths.PanelLive, HttpCompletionOption.ResponseHeadersRead);
+        using var stream = await response.Content.ReadAsStreamAsync();
+        using var reader = new StreamReader(stream);
+        using var initial = await ReadNextSseEventAsync(reader, TimeSpan.FromSeconds(5));
+        Assert.Null(SwitchToPageOf(initial));
+
+        gameState.UpdateSnapshot(Running(InSrvFlag));
+        using var inAnUnknownSrv = await ReadNextSseEventAsync(reader, TimeSpan.FromSeconds(5));
+        Assert.Null(SwitchToPageOf(inAnUnknownSrv));
+
+        journal.Record(new JournalEvent(
+            "LaunchSRV",
+            DateTimeOffset.UnixEpoch,
+            new Dictionary<string, string> { ["SRVType"] = "MEV_Rhino" }));
+
+        using var pushed = await ReadNextSseEventAsync(reader, TimeSpan.FromSeconds(5));
+        // The shipped RHINO page - index 3, after SHIP, SRV and NOMAD.
+        Assert.Equal(3, SwitchToPageOf(pushed));
+    }
+
     [Fact]
     public async Task PanelLive_ClientDisconnect_LogsChannelClosed_AndUnsubscribes()
     {

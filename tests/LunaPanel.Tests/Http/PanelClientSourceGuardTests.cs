@@ -1759,10 +1759,36 @@ public class PanelClientSourceGuardTests
     {
         var content = ReadPanelClientSource();
 
-        foreach (var token in new[] { "InMainShip", "InFighter", "InSrv", "Vessel:testbuggy", "Vessel:lander01", "OnFoot" })
+        // [2026-12-08: Vessel:mev_rhino added - the RHINO page's own token,
+        // so an already-paired device can turn its switching on by hand.]
+        foreach (var token in new[] { "InMainShip", "InFighter", "InSrv", "Vessel:testbuggy", "Vessel:lander01", "Vessel:mev_rhino", "OnFoot" })
         {
             Assert.Contains($"token: '{token}'", content, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// [2026-12-08] Each SRV-type entry in the picker names the SRV its token
+    /// really is. <c>lander01</c> is the Nomad; it used to be labelled
+    /// "SRV type: Scorpion" (the Scorpion is
+    /// <c>combat_multicrew_srv_01</c>, which the picker does not offer).
+    /// Scoped to the <c>VISIBILITY_TOKENS</c> array itself, so the
+    /// "no Scorpion" needle can only be satisfied by that array.
+    /// </summary>
+    [Fact]
+    public void PanelClientSource_VisibilityTokens_LabelEachSrvTypeByItsRealName()
+    {
+        var content = ReadPanelClientSource();
+        var start = content.IndexOf("const VISIBILITY_TOKENS = [", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Expected a VISIBILITY_TOKENS array.");
+        var end = content.IndexOf("];", start, StringComparison.Ordinal);
+        var array = content.Substring(start, end - start);
+
+        Assert.Contains("{ token: 'Vessel:testbuggy', label: 'SRV type: Scarab' }", array, StringComparison.Ordinal);
+        Assert.Contains("{ token: 'Vessel:lander01', label: 'SRV type: Nomad' }", array, StringComparison.Ordinal);
+        Assert.Contains("{ token: 'Vessel:mev_rhino', label: 'SRV type: Rhino' }", array, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(array, "'Vessel:lander01'"));
+        Assert.DoesNotContain("Scorpion", array, StringComparison.Ordinal);
     }
 
     /// <summary>
